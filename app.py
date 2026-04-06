@@ -8,6 +8,8 @@ from utils.skill_analysis import (
     analyze_career_transition,
     analyze_career_transition_with_agents,
     compare_cvs_for_position,
+    learning_resources_with_function_calling,
+    role_fit_with_function_calling,
 )
 from utils.rag import SkillBridgeRAGService
 
@@ -87,6 +89,12 @@ with st.sidebar:
         "Activar CrewAI en Transicion",
         value=False,
         help="Ejecuta un flujo secuencial de agentes para el plan de carrera.",
+    )
+
+    usar_function_calling_transicion = st.toggle(
+        "Activar Function Calling (OpenAI)",
+        value=False,
+        help="Usa tools para calcular fit score y recomendar recursos.",
     )
 
     st.markdown("<div class='spacer'></div>", unsafe_allow_html=True)
@@ -343,6 +351,11 @@ with tab2:
         nuevo_puesto = st.text_input(
             "¿A qué puesto aspiras?", placeholder="Ej: Product Manager"
         )
+        nivel_recursos = st.selectbox(
+            "Nivel recomendado para recursos",
+            ["beginner", "intermediate", "advanced"],
+            index=1,
+        )
         st.write("")  
         st.write("")
         analizar_btn = st.button(
@@ -351,13 +364,59 @@ with tab2:
 
     if analizar_btn and perfil_input and nuevo_puesto:
         with st.spinner("Generando estrategia de transición..."):
-            if usar_agentes_transicion:
+            traces_fc = []
+            mode_used = "classic"
+
+            if usar_function_calling_transicion:
+                try:
+                    fit_result = role_fit_with_function_calling(
+                        perfil_input,
+                        nuevo_puesto,
+                    )
+                    fit_answer = fit_result.get("answer", "")
+                    traces_fc.extend(fit_result.get("tool_traces", []))
+
+                    missing_skills = []
+                    for trace in fit_result.get("tool_traces", []):
+                        if trace.get("tool") == "estimate_role_fit_score":
+                            missing_skills = (
+                                trace.get("result", {}).get("missing_skills", []) or []
+                            )
+                            break
+
+                    resources_answer = ""
+                    if missing_skills:
+                        resources_result = learning_resources_with_function_calling(
+                            missing_skills,
+                            level=nivel_recursos,
+                        )
+                        resources_answer = resources_result.get("answer", "")
+                        traces_fc.extend(resources_result.get("tool_traces", []))
+
+                    resultado = fit_answer
+                    if resources_answer:
+                        resultado = f"{fit_answer}\n\n{resources_answer}"
+                    mode_used = "function_calling"
+                except Exception:
+                    if usar_agentes_transicion:
+                        resultado = analyze_career_transition_with_agents(
+                            perfil_input,
+                            nuevo_puesto,
+                        )
+                        mode_used = "agents"
+                    else:
+                        resultado = analyze_career_transition(perfil_input, nuevo_puesto)
+                        mode_used = "classic"
+
+            elif usar_agentes_transicion:
                 resultado = analyze_career_transition_with_agents(
                     perfil_input,
                     nuevo_puesto,
                 )
+                mode_used = "agents"
             else:
                 resultado = analyze_career_transition(perfil_input, nuevo_puesto)
+                mode_used = "classic"
 
             st.markdown(
                 f"""
@@ -368,8 +427,19 @@ with tab2:
             """,
                 unsafe_allow_html=True,
             )
-            if usar_agentes_transicion:
+            if mode_used == "function_calling":
+                st.caption("Estrategia generada con Function Calling (OpenAI).")
+                with st.expander("Ver trazas de tools"):
+                    if not traces_fc:
+                        st.write("No se registraron tools en esta ejecucion.")
+                    for i, trace in enumerate(traces_fc, start=1):
+                        st.markdown(f"**Tool {i}:** {trace.get('tool', 'N/A')}")
+                        st.write(trace.get("arguments", {}))
+                        st.write(trace.get("result", {}))
+            if mode_used == "agents":
                 st.caption("Estrategia generada con flujo secuencial de agentes (CrewAI).")
+            if mode_used == "classic":
+                st.caption("Estrategia generada con flujo clasico de prompts.")
 
 # ------------------ PESTAÑA 3: COMPARADOR ------------------
 
