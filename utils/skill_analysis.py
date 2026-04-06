@@ -1,4 +1,5 @@
 from .llm_utils import create_chat_completion
+from .agents import run_career_transition_crew
 
 
 def analyze_career_transition(
@@ -33,6 +34,26 @@ def analyze_career_transition(
         max_tokens=1024,
     )
     return completion.choices[0].message.content
+
+
+def analyze_career_transition_with_agents(
+    perfil_usuario,
+    nuevo_puesto,
+    modelo="groq/llama-3.3-70b-versatile",
+    fallback_model="llama-3.3-70b-versatile",
+):
+    try:
+        return run_career_transition_crew(
+            perfil_usuario=perfil_usuario,
+            nuevo_puesto=nuevo_puesto,
+            modelo=modelo,
+        )
+    except Exception:
+        return analyze_career_transition(
+            perfil_usuario=perfil_usuario,
+            nuevo_puesto=nuevo_puesto,
+            modelo=fallback_model,
+        )
 
 
 def compare_cvs_for_position(
