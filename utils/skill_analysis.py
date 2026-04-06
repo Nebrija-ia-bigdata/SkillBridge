@@ -1,5 +1,6 @@
 from .llm_utils import create_chat_completion
 from .agents import run_career_transition_crew
+from .openai_tools import run_openai_function_calling
 
 
 def analyze_career_transition(
@@ -86,3 +87,31 @@ def compare_cvs_for_position(
         max_tokens=1024,
     )
     return completion.choices[0].message.content
+
+
+def role_fit_with_function_calling(perfil_usuario, nuevo_puesto):
+    """Usa OpenAI function-calling para estimar ajuste perfil-puesto."""
+    prompt = f"""
+    Analiza el siguiente perfil profesional y el puesto objetivo.
+    Usa la funcion estimate_role_fit_score para generar una evaluacion estructurada.
+
+    PERFIL:
+    {perfil_usuario}
+
+    PUESTO OBJETIVO:
+    {nuevo_puesto}
+
+    Devuelve un resumen claro del score y de las brechas principales.
+    """
+    return run_openai_function_calling(prompt)
+
+
+def learning_resources_with_function_calling(missing_skills, level="intermediate"):
+    """Usa OpenAI function-calling para recomendar recursos de aprendizaje."""
+    skills_text = ", ".join(missing_skills or [])
+    prompt = f"""
+    Tengo estas habilidades faltantes: {skills_text}
+    Usa la funcion get_learning_resources para proponer una ruta realista.
+    Nivel objetivo: {level}.
+    """
+    return run_openai_function_calling(prompt)
