@@ -4,3 +4,5 @@ groq
 pymupdf
 pillow
 streamlit-pdf
+chromadb
+sentence-transformers
