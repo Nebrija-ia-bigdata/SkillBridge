@@ -5,6 +5,7 @@ import base64
 from utils.pdf_utils import extract_pdf_text
 from utils.llm_utils import summarize_text, ask_about_text
 from utils.skill_analysis import analyze_career_transition, compare_cvs_for_position
+from utils.rag import SkillBridgeRAGService
 
 
 # ------------------ FUNCIÓN AUXILIAR PARA IMÁGENES EN HTML ------------------
@@ -68,6 +69,16 @@ with st.sidebar:
         ],
         index=0,
     )
+
+    usar_rag_chat = st.toggle(
+        "Activar RAG en Chat CV",
+        value=False,
+        help="Recupera fragmentos relevantes del CV antes de responder.",
+    )
+    top_k_rag = 4
+    if usar_rag_chat:
+        top_k_rag = st.slider("Contexto RAG (Top-K)", 2, 8, 4)
+
     st.markdown("<div class='spacer'></div>", unsafe_allow_html=True)
 
     # Footer
@@ -113,6 +124,8 @@ st.markdown(
 # ------------------ GESTIÓN DE ESTADO CON SESSION STATE ------------------
 if "cv_texto" not in st.session_state:
     st.session_state["cv_texto"] = ""
+if "rag_last_indexed_hash" not in st.session_state:
+    st.session_state["rag_last_indexed_hash"] = None
 
 # ------------------ NAVEGACIÓN POR PESTAÑAS ------------------
 
@@ -183,6 +196,17 @@ with tab1:
             with st.spinner("Leyendo documento..."):
                 texto = extract_pdf_text(pdf)
                 st.session_state["cv_texto"] = texto
+                if usar_rag_chat:
+                    try:
+                        cv_hash = hash(texto)
+                        if st.session_state["rag_last_indexed_hash"] != cv_hash:
+                            rag_service = SkillBridgeRAGService()
+                            rag_service.index_cv_text(texto, source_id="cv_main")
+                            st.session_state["rag_last_indexed_hash"] = cv_hash
+                    except Exception as e:
+                        st.warning(
+                            f"RAG no disponible, se usara modo clasico. Detalle: {e}"
+                        )
 
             st.markdown("---")
 
@@ -214,9 +238,27 @@ with tab1:
             )
             if pregunta:
                 with st.spinner("Consultando..."):
-                    respuesta = ask_about_text(
-                        st.session_state["cv_texto"], pregunta, modelo
-                    )
+                    respuesta = ""
+                    rag_utilizado = False
+
+                    if usar_rag_chat and st.session_state.get("cv_texto"):
+                        try:
+                            rag_service = SkillBridgeRAGService()
+                            rag_result = rag_service.get_context_for_question(
+                                pregunta, top_k=top_k_rag
+                            )
+                            rag_context = rag_result.get("context", "").strip()
+                            if rag_context:
+                                respuesta = ask_about_text(rag_context, pregunta, modelo)
+                                rag_utilizado = True
+                        except Exception:
+                            rag_utilizado = False
+
+                    if not respuesta:
+                        respuesta = ask_about_text(
+                            st.session_state["cv_texto"], pregunta, modelo
+                        )
+
                     st.markdown(
                         f"""
                         <div class="result-card" style="border-left-color: #769a8c;">
@@ -225,6 +267,8 @@ with tab1:
                     """,
                         unsafe_allow_html=True,
                     )
+                    if rag_utilizado:
+                        st.caption("Respuesta generada con contexto recuperado (RAG).")
     # Vista del CV
     with col2:
         if st.session_state.get("cv_texto"):
