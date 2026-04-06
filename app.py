@@ -8,6 +8,7 @@ from utils.skill_analysis import (
     analyze_career_transition,
     analyze_career_transition_with_agents,
     compare_cvs_for_position,
+    compare_cvs_for_position_with_agents,
     learning_resources_with_function_calling,
     role_fit_with_function_calling,
 )
@@ -95,6 +96,12 @@ with st.sidebar:
         "Activar Function Calling (OpenAI)",
         value=False,
         help="Usa tools para calcular fit score y recomendar recursos.",
+    )
+
+    usar_agentes_comparador = st.toggle(
+        "Activar CrewAI en Comparador",
+        value=False,
+        help="Ejecuta evaluadores A/B y arbitro para decidir el CV ganador.",
     )
 
     st.markdown("<div class='spacer'></div>", unsafe_allow_html=True)
@@ -474,9 +481,20 @@ with tab3:
                 text_b = extract_pdf_text(cv2)
 
                 with st.spinner("Comparando los currículums..."):
-                    resultado = compare_cvs_for_position(
-                        text_a, text_b, puesto_objetivo
-                    )
+                    if usar_agentes_comparador:
+                        resultado = compare_cvs_for_position_with_agents(
+                            text_a,
+                            text_b,
+                            puesto_objetivo,
+                        )
+                        mode_comparador = "agents"
+                    else:
+                        resultado = compare_cvs_for_position(
+                            text_a,
+                            text_b,
+                            puesto_objetivo,
+                        )
+                        mode_comparador = "classic"
 
                 st.markdown(
                     f"""
@@ -487,6 +505,10 @@ with tab3:
                 """,
                     unsafe_allow_html=True,
                 )
+                if mode_comparador == "agents":
+                    st.caption("Comparativa generada con flujo secuencial de agentes (CrewAI).")
+                else:
+                    st.caption("Comparativa generada con flujo clasico de prompts.")
             except Exception as e:
                 st.error(f"Error al procesar: {e}")
         else:
