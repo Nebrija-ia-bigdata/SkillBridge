@@ -4,7 +4,11 @@ import os
 import base64
 from utils.pdf_utils import extract_pdf_text
 from utils.llm_utils import summarize_text, ask_about_text
-from utils.skill_analysis import analyze_career_transition, compare_cvs_for_position
+from utils.skill_analysis import (
+    analyze_career_transition,
+    analyze_career_transition_with_agents,
+    compare_cvs_for_position,
+)
 from utils.rag import SkillBridgeRAGService
 
 
@@ -78,6 +82,12 @@ with st.sidebar:
     top_k_rag = 4
     if usar_rag_chat:
         top_k_rag = st.slider("Contexto RAG (Top-K)", 2, 8, 4)
+
+    usar_agentes_transicion = st.toggle(
+        "Activar CrewAI en Transicion",
+        value=False,
+        help="Ejecuta un flujo secuencial de agentes para el plan de carrera.",
+    )
 
     st.markdown("<div class='spacer'></div>", unsafe_allow_html=True)
 
@@ -341,7 +351,14 @@ with tab2:
 
     if analizar_btn and perfil_input and nuevo_puesto:
         with st.spinner("Generando estrategia de transición..."):
-            resultado = analyze_career_transition(perfil_input, nuevo_puesto)
+            if usar_agentes_transicion:
+                resultado = analyze_career_transition_with_agents(
+                    perfil_input,
+                    nuevo_puesto,
+                )
+            else:
+                resultado = analyze_career_transition(perfil_input, nuevo_puesto)
+
             st.markdown(
                 f"""
                 <div class="result-card">
@@ -351,6 +368,8 @@ with tab2:
             """,
                 unsafe_allow_html=True,
             )
+            if usar_agentes_transicion:
+                st.caption("Estrategia generada con flujo secuencial de agentes (CrewAI).")
 
 # ------------------ PESTAÑA 3: COMPARADOR ------------------
 
