@@ -240,6 +240,7 @@ with tab1:
                 with st.spinner("Consultando..."):
                     respuesta = ""
                     rag_utilizado = False
+                    rag_sources = []
 
                     if usar_rag_chat and st.session_state.get("cv_texto"):
                         try:
@@ -248,6 +249,7 @@ with tab1:
                                 pregunta, top_k=top_k_rag
                             )
                             rag_context = rag_result.get("context", "").strip()
+                            rag_sources = rag_result.get("sources", [])
                             if rag_context:
                                 respuesta = ask_about_text(rag_context, pregunta, modelo)
                                 rag_utilizado = True
@@ -269,6 +271,21 @@ with tab1:
                     )
                     if rag_utilizado:
                         st.caption("Respuesta generada con contexto recuperado (RAG).")
+                        with st.expander("Ver fuentes recuperadas"):
+                            for i, source in enumerate(rag_sources, start=1):
+                                metadata = source.get("metadata", {}) or {}
+                                chunk_index = metadata.get("chunk_index", "N/A")
+                                distance = source.get("distance", "N/A")
+                                preview = (source.get("text", "") or "").strip().replace(
+                                    "\n", " "
+                                )
+                                preview = preview[:220] + (
+                                    "..." if len(preview) > 220 else ""
+                                )
+                                st.markdown(
+                                    f"**Fuente {i}** | chunk: {chunk_index} | score: {distance}"
+                                )
+                                st.write(preview)
     # Vista del CV
     with col2:
         if st.session_state.get("cv_texto"):
