@@ -1,10 +1,10 @@
-from .llm_utils import cliente
+from .llm_utils import create_chat_completion
 
 
 def analyze_career_transition(
     perfil_usuario, nuevo_puesto, modelo="llama-3.3-70b-versatile"
 ):
-    #Compara habilidades actuales del usuario con las requeridas para el nuevo puesto
+    # Compara habilidades actuales del usuario con las requeridas para el nuevo puesto.
     prompt = f"""
         Actúa como un orientador laboral experto en análisis de habilidades transferibles.
         Usa EXCLUSIVAMENTE la información proporcionada en el perfil del usuario. No inventes experiencia laboral ni habilidades que no aparezcan en el texto.
@@ -27,9 +27,9 @@ def analyze_career_transition(
         Responde de forma clara y en formato de lista.
         """
 
-    completion = cliente.chat.completions.create(
-        model=modelo,
+    completion = create_chat_completion(
         messages=[{"role": "user", "content": prompt}],
+        modelo=modelo,
         max_tokens=1024,
     )
     return completion.choices[0].message.content
@@ -38,8 +38,8 @@ def analyze_career_transition(
 def compare_cvs_for_position(
     cv1_texto, cv2_texto, puesto_objetivo, modelo="llama-3.3-70b-versatile"
 ):
-    #Compara dos CVs respecto a un puesto objetivo y devuelve cuál es más adecuado.
-    
+    # Compara dos CVs respecto a un puesto objetivo y devuelve cuál es más adecuado.
+
     prompt = f"""
     Actúa como un orientador laboral experto. Tengo dos versiones de un CV y un puesto objetivo.
 
@@ -59,9 +59,9 @@ def compare_cvs_for_position(
 
     Responde de forma clara y estructurada.
     """
-    completion = cliente.chat.completions.create(
-        model=modelo,
+    completion = create_chat_completion(
         messages=[{"role": "user", "content": prompt}],
+        modelo=modelo,
         max_tokens=1024,
     )
     return completion.choices[0].message.content
