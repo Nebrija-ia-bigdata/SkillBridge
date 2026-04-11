@@ -5,7 +5,6 @@ _cliente = None
 
 
 def get_groq_client():
-    """Inicializa el cliente de Groq bajo demanda para evitar fallos en import."""
     global _cliente
     if _cliente is None:
         _cliente = Groq(api_key=get_required_env_var("GROQ_API_KEY"))
@@ -22,7 +21,6 @@ def create_chat_completion(messages, modelo, max_tokens=1024):
 
 
 def summarize_text(texto, modelo="llama-3.3-70b-versatile"):
-    # Genera un resumen usando Groq.
     completion = create_chat_completion(
         messages=[
             {
@@ -37,7 +35,6 @@ def summarize_text(texto, modelo="llama-3.3-70b-versatile"):
 
 
 def ask_about_text(contexto, pregunta, modelo="llama-3.1-8b-instant"):
-    # Permite hacer preguntas sobre un texto.
     completion = create_chat_completion(
         messages=[
             {

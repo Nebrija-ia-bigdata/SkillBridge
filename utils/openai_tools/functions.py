@@ -5,7 +5,7 @@ def estimate_role_fit_score(
     profile_features: Dict[str, Any],
     target_role_requirements: Dict[str, Any],
 ) -> Dict[str, Any]:
-    """Calcula una puntuacion de ajuste con desglose por categorias."""
+    # Calcula una puntuacion de ajuste con desglose por categorias.
     required_skills = {
         skill.strip().lower()
         for skill in target_role_requirements.get("required_skills", [])
@@ -70,7 +70,7 @@ def get_learning_resources(
     budget: str = "free",
     weekly_hours: int = 6,
 ) -> Dict[str, Any]:
-    """Genera recomendaciones de aprendizaje priorizadas segun brechas detectadas."""
+    # Genera recomendaciones de aprendizaje priorizadas segun brechas detectadas.
     resources = []
     normalized_level = (level or "intermediate").lower()
 

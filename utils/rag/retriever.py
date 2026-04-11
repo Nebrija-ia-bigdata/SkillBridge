@@ -3,7 +3,7 @@ from importlib import import_module
 
 
 class RAGRetriever:
-    """Pequeno wrapper de ChromaDB para indexar y recuperar contexto textual."""
+    # Wrapper de ChromaDB para indexar y recuperar contexto textual.
 
     def __init__(
         self,
@@ -25,13 +25,6 @@ class RAGRetriever:
         )
 
     def index_documents(self, documents: List[Dict[str, Any]]) -> int:
-        """Indexa documentos en ChromaDB.
-
-        Cada item debe incluir:
-        - id: identificador unico
-        - text: contenido textual
-        - metadata: diccionario opcional
-        """
         if not documents:
             return 0
 
@@ -52,7 +45,6 @@ class RAGRetriever:
         return len(ids)
 
     def retrieve_context(self, query: str, top_k: int = 4) -> List[Dict[str, Any]]:
-        """Recupera los fragmentos mas relevantes para una consulta."""
         results = self.collection.query(query_texts=[query], n_results=top_k)
 
         docs = results.get("documents", [[]])[0]
@@ -70,5 +62,4 @@ class RAGRetriever:
                     "distance": distances[idx] if idx < len(distances) else None,
                 }
             )
-
         return output

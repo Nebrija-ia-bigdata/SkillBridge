@@ -1,7 +1,7 @@
 import json
 from importlib import import_module
 
-from ..config import get_required_env_var
+from ..config import get_env_var, get_required_env_var
 from .functions import estimate_role_fit_score, get_learning_resources
 from .tools import TOOL_DEFINITIONS
 
@@ -12,20 +12,21 @@ FUNCTION_MAP = {
 }
 
 
-def _get_openai_client():
+def _get_openai_client(base_url=None, api_key_env_var="OPENAI_API_KEY"):
     openai_module = import_module("openai")
     OpenAI = openai_module.OpenAI
-    return OpenAI(api_key=get_required_env_var("OPENAI_API_KEY"))
+    return OpenAI(
+        api_key=get_required_env_var(api_key_env_var),
+        base_url=base_url,
+    )
 
 
-def run_openai_function_calling(
-    user_prompt: str,
-    model: str = "gpt-4o-mini",
-    max_iterations: int = 2,
-) -> dict:
-    """Ejecuta un ciclo de function-calling y devuelve respuesta + tools ejecutadas."""
-    client = _get_openai_client()
+def _is_quota_error(error: Exception) -> bool:
+    error_text = str(error).lower()
+    return "insufficient_quota" in error_text or "error code: 429" in error_text
 
+
+def _run_with_client(client, user_prompt: str, model: str, max_iterations: int = 2) -> dict:
     messages = [
         {
             "role": "system",
@@ -96,3 +97,38 @@ def run_openai_function_calling(
         "answer": final_response.choices[0].message.content or "",
         "tool_traces": tool_traces,
     }
+
+
+def run_openai_function_calling(
+    user_prompt: str,
+    model: str = "gpt-4o-mini",
+    max_iterations: int = 2,
+) -> dict:
+    try:
+        client = _get_openai_client(api_key_env_var="OPENAI_API_KEY")
+        result = _run_with_client(
+            client=client,
+            user_prompt=user_prompt,
+            model=model,
+            max_iterations=max_iterations,
+        )
+        result["provider"] = "openai"
+        return result
+    except Exception as e:
+        groq_key_available = bool(get_env_var("GROQ_API_KEY"))
+        if not (_is_quota_error(e) and groq_key_available):
+            raise
+
+    groq_model = "llama-3.3-70b-versatile"
+    groq_client = _get_openai_client(
+        base_url="https://api.groq.com/openai/v1",
+        api_key_env_var="GROQ_API_KEY",
+    )
+    result = _run_with_client(
+        client=groq_client,
+        user_prompt=user_prompt,
+        model=groq_model,
+        max_iterations=max_iterations,
+    )
+    result["provider"] = "groq"
+    return result

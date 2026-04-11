@@ -15,7 +15,7 @@ from utils.skill_analysis import (
 from utils.rag import SkillBridgeRAGService
 
 
-# ------------------ FUNCIÓN AUXILIAR PARA IMÁGENES EN HTML ------------------
+# ------------------ UTILIDADES ------------------
 def get_image_base64(path):
     try:
         with open(path, "rb") as image_file:
@@ -31,7 +31,7 @@ logo_b64 = get_image_base64(logo_path)
 img_html = f'<img src="{logo_b64}" width="70" style="margin-right: 20px; border-radius: 10px;">'
 
 
-# ------------------ FUNCIÓN CSS ------------------
+# ------------------ ESTILOS ------------------
 def local_css(file_name):
     try:
         with open(file_name, "r", encoding="utf-8") as f:
@@ -40,14 +40,13 @@ def local_css(file_name):
         st.warning(f"No se cargó el estilo: {e}")
 
 
-# ------------------ CONFIGURACIÓN ------------------
+# ------------------ CONFIGURACIÓN GENERAL ------------------
 st.set_page_config(page_title="SkillBridge", page_icon=logo_path, layout="wide")
 local_css("styles.css")
 
 
 # ------------------ SIDEBAR ------------------
 with st.sidebar:
-    # Logo y Título
     logo_path = os.path.join("assets", "logo_skillbridge_img-Photoroom.png")
     if os.path.exists(logo_path):
         col1, col2 = st.columns([1, 3], vertical_alignment="center")
@@ -64,7 +63,6 @@ with st.sidebar:
     st.write("")
     st.write("")
 
-    # Elección de IA
     st.markdown("### Modelos de IA:")
     modelo = st.selectbox(
         "Elige un modelo:",
@@ -106,7 +104,6 @@ with st.sidebar:
 
     st.markdown("<div class='spacer'></div>", unsafe_allow_html=True)
 
-    # Footer
     linkedin_img = get_image_base64(os.path.join("assets", "linkedin-svgrepo-com.png"))
     github_img = get_image_base64(os.path.join("assets", "github-svgrepo-com.png"))
 
@@ -146,13 +143,13 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# ------------------ GESTIÓN DE ESTADO CON SESSION STATE ------------------
+# ------------------ ESTADO DE LA APLICACIÓN ------------------
 if "cv_texto" not in st.session_state:
     st.session_state["cv_texto"] = ""
 if "rag_last_indexed_hash" not in st.session_state:
     st.session_state["rag_last_indexed_hash"] = None
 
-# ------------------ NAVEGACIÓN POR PESTAÑAS ------------------
+# ------------------ NAVEGACIÓN ------------------
 
 icon_1 = get_image_base64("assets/document-text-svgrepo-com.png")
 icon_2 = get_image_base64("assets/transition-right-svgrepo-com.png")
@@ -186,14 +183,12 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# 3. Creamos los tabs
 tab1, tab2, tab3 = st.tabs(
     ["Analizar Perfil", "Transición de Carrera", "Comparador de CVs"]
 )
 
 
 # ------------------ PESTAÑA 1: ANÁLISIS INDIVIDUAL ------------------
-# Función para mostrar el cv que se ha subido
 def mostrar_pdf_en_iframe(pdf_file):
     base64_pdf = base64.b64encode(pdf_file.getvalue()).decode("utf-8")
     pdf_display = f"""
@@ -217,7 +212,6 @@ with tab1:
         pdf = st.file_uploader("Sube tu CV (PDF)", type=["pdf"], key="pdf_main")
 
         if pdf:
-            # Procesar PDF solo si cambia
             with st.spinner("Leyendo documento..."):
                 texto = extract_pdf_text(pdf)
                 st.session_state["cv_texto"] = texto
@@ -237,7 +231,6 @@ with tab1:
 
             st.markdown("### Resultados del Análisis")
 
-            # Botón principal
             if st.button("Detectar Habilidades (Soft & Hard)", type="primary"):
                 with st.spinner("Analizando con IA..."):
                     resumen = summarize_text(
@@ -255,7 +248,6 @@ with tab1:
                         unsafe_allow_html=True,
                     )
 
-            # Chat con el CV
             st.write("")
             st.markdown("#### Chat con tu CV")
             pregunta = st.text_input(
@@ -311,7 +303,6 @@ with tab1:
                                     f"**Fuente {i}** | chunk: {chunk_index} | score: {distance}"
                                 )
                                 st.write(preview)
-    # Vista del CV
     with col2:
         if st.session_state.get("cv_texto"):
 
@@ -373,6 +364,7 @@ with tab2:
         with st.spinner("Generando estrategia de transición..."):
             traces_fc = []
             mode_used = "classic"
+            function_calling_error = None
 
             if usar_function_calling_transicion:
                 try:
@@ -404,7 +396,8 @@ with tab2:
                     if resources_answer:
                         resultado = f"{fit_answer}\n\n{resources_answer}"
                     mode_used = "function_calling"
-                except Exception:
+                except Exception as e:
+                    function_calling_error = str(e)
                     if usar_agentes_transicion:
                         resultado = analyze_career_transition_with_agents(
                             perfil_input,
@@ -434,6 +427,24 @@ with tab2:
             """,
                 unsafe_allow_html=True,
             )
+
+            if usar_function_calling_transicion:
+                with st.expander("Diagnostico Function Calling"):
+                    st.write({"mode_used": mode_used})
+                    if function_calling_error:
+                        st.error(
+                            "Function Calling no se pudo ejecutar y se aplico fallback."
+                        )
+                        st.write({"error": function_calling_error})
+                    if traces_fc:
+                        st.write("Trazas registradas:")
+                        for i, trace in enumerate(traces_fc, start=1):
+                            st.markdown(f"**Tool {i}:** {trace.get('tool', 'N/A')}")
+                            st.write(trace.get("arguments", {}))
+                            st.write(trace.get("result", {}))
+                    else:
+                        st.write("No se registraron trazas de tools en esta ejecucion.")
+
             if mode_used == "function_calling":
                 st.caption("Estrategia generada con Function Calling (OpenAI).")
                 with st.expander("Ver trazas de tools"):
@@ -473,7 +484,6 @@ with tab3:
     if comparar_btn:
         if cv1 and cv2 and puesto_objetivo:
             try:
-                # Reiniciar los punteros de los archivos para poder leerlos de nuevo
                 cv1.seek(0)
                 cv2.seek(0)
                 

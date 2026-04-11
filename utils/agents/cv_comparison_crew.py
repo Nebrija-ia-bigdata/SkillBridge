@@ -7,7 +7,7 @@ def run_cv_comparison_crew(
     puesto_objetivo: str,
     modelo: str = "groq/llama-3.3-70b-versatile",
 ) -> str:
-    """Ejecuta un flujo secuencial de CrewAI para comparativa A/B de CVs."""
+    # Flujo secuencial de CrewAI para comparativa A/B de CVs.
     crewai = import_module("crewai")
 
     Agent = crewai.Agent
